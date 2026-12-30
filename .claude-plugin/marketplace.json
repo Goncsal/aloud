@@ -1,0 +1,5 @@
+{
+  "name": "say-reader",
+  "owner": { "name": "Goncsal" },
+  "plugins": [{ "name": "aloud", "source": "./claude-mod" }]
+}

@@ -1,0 +1,89 @@
+#!/usr/bin/python3
+"""Read text aloud in a window that shows the text and has playback controls.
+
+  say "hello"            open the window (or add to it if it is already open)
+  say < file.txt         same, reading standard input
+  say --no-window ...    just play the audio and wait for it to end
+
+Returns as soon as the window has the text. SAY_VOICE selects another Piper voice.
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+PIPER = os.path.expanduser("~/.local/bin/piper")
+VOICE = os.environ.get("SAY_VOICE") or os.path.expanduser(
+    "~/.local/share/piper-voices/en_US-lessac-medium.onnx")
+LOG = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "say-reader.log")
+
+
+def fail(message):
+    print(f"say: {message}", file=sys.stderr)
+    return 1
+
+
+def play_only(text):
+    with tempfile.TemporaryDirectory(prefix="say-") as tmp:
+        source, wav = os.path.join(tmp, "in.txt"), os.path.join(tmp, "out.wav")
+        with open(source, "w") as f:
+            f.write(text)
+        done = subprocess.run([PIPER, "-m", VOICE, "-i", source, "-f", wav])
+        return done.returncode or subprocess.run(["paplay", wav]).returncode
+
+
+def open_window(text):
+    fd, job = tempfile.mkstemp(prefix="say-job-", suffix=".json")
+    with os.fdopen(fd, "w") as f:
+        json.dump({"text": text, "voice": os.path.abspath(VOICE)}, f)
+    try:
+        with open(LOG, "w") as log:
+            child = subprocess.Popen(
+                ["/usr/bin/python3", os.path.join(HERE, "reader.py"), job],
+                stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+        # The window deletes the job file once it has taken the text.
+        deadline = time.monotonic() + 20
+        while os.path.exists(job):
+            if child.poll() is not None and os.path.exists(job):
+                return fail(f"the window failed to open, see {LOG}")
+            if time.monotonic() > deadline:
+                child.terminate()
+                return fail(f"the window did not respond, see {LOG}")
+            time.sleep(0.05)
+        return 0
+    finally:
+        if os.path.exists(job):
+            os.unlink(job)
+
+
+def main():
+    args = sys.argv[1:]
+    if args and args[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    if args == ["--headless"]:  # used by the Claude Code panel, see headless.py
+        os.execv("/usr/bin/python3", ["python3", os.path.join(HERE, "headless.py")])
+    window = bool(os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY"))
+    if args and args[0] == "--no-window":
+        window = False
+        args = args[1:]
+    if args and args[0] == "--":
+        args = args[1:]
+    text = " ".join(args) if args else sys.stdin.buffer.read().decode("utf-8", "replace")
+    if not any(c.isalnum() for c in text):
+        return fail("nothing to read")
+    if not os.path.exists(PIPER):
+        return fail(f"Piper not found: {PIPER} (install it with: uv tool install piper-tts)")
+    if not os.path.exists(VOICE):
+        return fail(f"voice not found: {VOICE}")
+    return open_window(text) if window else play_only(text)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)

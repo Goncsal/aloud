@@ -1,0 +1,6 @@
+{
+  "name": "aloud",
+  "version": "0.1.1",
+  "description": "/aloud: hear Claude's answer, with a player and the text being read in a pane",
+  "types": "./types/index.d.ts"
+}

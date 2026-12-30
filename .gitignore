@@ -1,0 +1,20 @@
+__pycache__/
+*.pyc
+
+# Written by Claude Code when it loads the plugin; see README
+claude-mod/.claude-plugin/types/
+
+# Voices and audio
+*.onnx
+*.onnx.json
+*.wav
+
+# Logs, local settings and secrets
+*.log
+.env
+.env.*
+*.key
+*.pem
+*.jks
+*.keystore
+*.p12
