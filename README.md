@@ -1,5 +1,9 @@
 # aloud
 
+![Typing "say < story.txt" opens a window that highlights each phrase as it is spoken](docs/demo.gif)
+
+*[The same demo with sound](docs/demo.mp4)*
+
 Reads text through the speakers, offline, with [Piper](https://github.com/OHF-Voice/piper1-gpl) text-to-speech. It
 has two parts:
 
@@ -15,39 +19,61 @@ has two parts:
 - Calling `say` again while the window is open adds the new text below the old
 - Nothing is sent over the network to produce speech
 
-## Requirements
-
-- Linux with a graphical session and PulseAudio or PipeWire (`pipewire-pulse`)
-- The system Python at `/usr/bin/python3` with PyGObject
-- GTK 4, libadwaita, GStreamer with the base and good plugins
-- `paplay` (only for `say --no-window`)
-- [uv](https://docs.astral.sh/uv/) to install Piper
-- For `/aloud`: Claude Code with plugin support for panes (developed with version 2.1.358)
-
-On Arch Linux:
-
-```sh
-sudo pacman -S python-gobject gtk4 libadwaita gstreamer gst-plugins-base gst-plugins-good libpulse uv
-```
-
-Other distributions use different package names.
-
 ## Installation
 
-1. Get the code. Keep the folder: the command and the plugin run from it.
+```sh
+git clone https://github.com/Goncsal/aloud.git ~/.local/share/aloud && ~/.local/share/aloud/install.sh
+```
+
+Then try it:
+
+```sh
+say "Hello"
+```
+
+The [installer](install.sh) adds the missing system packages with `pacman`, `apt` or `dnf` (this is the only step that
+uses `sudo`), installs Piper, downloads the English voice (about 60 MB) and links `say` into `~/.local/bin`, which must
+be in your `PATH`. Keep the folder: the command and the plugin run from it.
+
+For `/aloud` in Claude Code, also run:
+
+```sh
+claude plugin marketplace add ~/.local/share/aloud && claude plugin install aloud@say-reader
+```
+
+### Dependencies
+
+You need Linux with a graphical session and PulseAudio or PipeWire (`pipewire-pulse`).
+
+| Dependency | Used for |
+|---|---|
+| Python 3 at `/usr/bin/python3`, with PyGObject | Running `say` |
+| GTK 4 and libadwaita 1.6 or newer | The window |
+| GStreamer with the base and good plugins | Playback and speed |
+| `paplay` | `say --no-window` |
+| [Piper](https://github.com/OHF-Voice/piper1-gpl) | Speech; includes its own espeak-ng, so you don't install espeak |
+| Claude Code with plugin support for panes | Only `/aloud` (developed with version 2.1.358) |
+
+libadwaita 1.6 rules out older releases such as Ubuntu 24.04; Debian 13 is new enough. The installer has been tested on
+Arch Linux; the `apt` and `dnf` package lists have not been tried yet.
+
+<details>
+<summary>Manual installation</summary>
+
+1. Install the system packages. On Arch Linux:
 
    ```sh
-   git clone git@github.com:Goncsal/aloud.git
-   cd aloud
+   sudo pacman -S python-gobject gtk4 libadwaita gstreamer gst-plugins-base gst-plugins-good libpulse uv
    ```
 
-2. Install Piper. `say` expects it at `~/.local/bin/piper`, which is where uv puts it by default.
+2. Install Piper. `say` expects it at `~/.local/bin/piper`, which is where [uv](https://docs.astral.sh/uv/) puts it by
+   default.
 
    ```sh
    uv tool install piper-tts
    ```
 
-3. Download the English voice (about 60 MB) into the folder `say` looks in:
+3. Download the English voice into the folder `say` looks in:
 
    ```sh
    mkdir -p ~/.local/share/piper-voices
@@ -55,23 +81,14 @@ Other distributions use different package names.
        --download-dir ~/.local/share/piper-voices
    ```
 
-4. Link the command. The plugin needs it at exactly this path.
+4. From the cloned folder, link the command. The plugin needs it at exactly this path.
 
    ```sh
    mkdir -p ~/.local/bin
    ln -sf "$PWD/say" ~/.local/bin/say
    ```
 
-   `~/.local/bin` must be in your `PATH`.
-
-5. Check it: `say "Hello"`.
-
-6. Optional, the Claude Code plugin, from the same folder:
-
-   ```sh
-   claude plugin marketplace add "$PWD"
-   claude plugin install aloud@say-reader
-   ```
+</details>
 
 ## Using `say`
 
@@ -103,7 +120,7 @@ returns to the prompt; click the pane to go back. Clicking a phrase reads from t
 
 | What | How |
 |---|---|
-| Another Piper voice | Download it as in step 3 and set `SAY_VOICE=/path/to/voice.onnx` |
+| Another Piper voice | Download it as in step 3 of the manual installation and set `SAY_VOICE=/path/to/voice.onnx` |
 | Speed | Change it in the player; stored in `~/.config/say-reader.json` |
 | Error log of the window | `~/.cache/say-reader.log` |
 
@@ -130,6 +147,7 @@ example with `claude --plugin-dir ./claude-mod`.
 
 | Path | Content |
 |---|---|
+| `install.sh` | The installer |
 | `say` | The command |
 | `reader.py` | The GTK window |
 | `headless.py` | The same player without a window, used by the plugin |
@@ -139,6 +157,7 @@ example with `claude --plugin-dir ./claude-mod`.
 | `claude-mod/` | The Claude Code plugin |
 | `.claude-plugin/marketplace.json` | Lets Claude Code install the plugin from this folder |
 | `tests/` | Tests |
+| `docs/` | The demo recording |
 
 ## Known limitations
 
@@ -147,3 +166,7 @@ example with `claude --plugin-dir ./claude-mod`.
   is tuned to English.
 - Code blocks are not read.
 - The plugin reads the text in the same Piper voice as `say`.
+
+## License
+
+[MIT](LICENSE). Piper is a separate program under the GPL-3.0, and voices have their own licenses.
